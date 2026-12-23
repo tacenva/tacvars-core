@@ -73,10 +73,9 @@ func (s *SotService) Create(
 	defer s.coordinator.EndWrite()
 
 	if err := genericerror.ValidateRequired(map[string]any{
-		"environment":    environment,
-		"environment id": environment.ID,
-		"service id":     environment.ServiceID,
-		"service dir":    s.serviceDir,
+		"environment": environment,
+		"service id":  environment.ServiceID,
+		"service dir": s.serviceDir,
 	}); err != nil {
 		return err
 	}
@@ -140,12 +139,13 @@ func (s *SotService) update(
 	environment *entity.Environment,
 	environmentAccessList []entity.EnvironmentAccess,
 ) error {
-	if environment.ID == "" {
-		return genericerror.ErrRequired("environment id")
-	}
-
-	if environment.Name == "" {
-		return genericerror.ErrRequired("environment name")
+	if err := genericerror.ValidateRequired(map[string]any{
+		"environment":    environment,
+		"environment id": environment.ID,
+		"service id":     environment.ServiceID,
+		"service dir":    s.serviceDir,
+	}); err != nil {
+		return err
 	}
 
 	groupIDs := make([]string, 0, len(environmentAccessList))

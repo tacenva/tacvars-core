@@ -11,7 +11,6 @@ import (
 	"github.com/tacenva/tacvars-core/environmentkey"
 	"github.com/tacenva/tacvars-core/environmentvalue"
 	"github.com/tacenva/tacvars-core/internal/environmentaccess"
-	"github.com/tacenva/tacvars-core/internal/environmentrecord"
 	"github.com/tacenva/tacvars-core/internal/groupaccess"
 	"github.com/tacenva/tacvars-core/internal/serviceaccess"
 	"github.com/tacenva/tacvars-core/service"
@@ -27,13 +26,23 @@ type RemoteServices struct {
 func NewRemoteServices(
 	appDB *gorm.DB,
 	tacenvaService *tacenvaapp.Services,
-	serviceAccessExists environmentrecord.ServiceAccessExists,
 ) *RemoteServices {
+	groupCallbacks := groupaccess.GroupCallbacks{
+		PublicKeyOfGroups: tacenvaService.AccessControl.PublicKeyOfGroups,
+		AllAccessGroup:    tacenvaService.AccessControl.List,
+		SyncGroups:        tacenvaService.AccessControl.SyncGroups,
+	}
+
+	environmentAccessService := environmentaccess.NewService(
+		appDB,
+		groupCallbacks,
+	)
+
 	environmentkeyService, err := environmentkey.NewService(
 		appDB,
 		tacenvaService.SyncService,
 		tacenvaService.Coordinator,
-		serviceAccessExists,
+		environmentAccessService.Exists,
 	)
 	if err != nil {
 		os.Exit(1)
@@ -43,16 +52,10 @@ func NewRemoteServices(
 		appDB,
 		tacenvaService.SyncService,
 		tacenvaService.Coordinator,
-		serviceAccessExists,
+		environmentAccessService.Exists,
 	)
 	if err != nil {
 		os.Exit(1)
-	}
-
-	groupCallbacks := groupaccess.GroupCallbacks{
-		PublicKeyOfGroups: tacenvaService.AccessControl.PublicKeyOfGroups,
-		AllAccessGroup:    tacenvaService.AccessControl.List,
-		SyncGroups:        tacenvaService.AccessControl.SyncGroups,
 	}
 
 	serviceAccessService := serviceaccess.NewService(
@@ -70,11 +73,6 @@ func NewRemoteServices(
 		serviceAccessService,
 		tacenvaService.Coordinator,
 		environmentkeyService.Local,
-	)
-
-	environmentAccessService := environmentaccess.NewService(
-		appDB,
-		groupCallbacks,
 	)
 
 	environmentRepository := environment.NewRepository(
