@@ -1,0 +1,31 @@
+├── certs/
+│   ├── server.crt
+│   └── server.key
+│
+├── config.toml
+│
+├── node/
+│   ├── 01M5P97E8GCJW25GRZC5JT97B4/
+│   │   ├── vault/
+│   │   │   └── 01M5P99PSNWE1KGTK0CMXDGD2Y.tacenva
+│   │   │
+│   │   └── service/
+│   │       ├── environment.tacenva
+│   │       ├── service.tacenva
+│   │       └── [ENVIRONMENT RECORD:SERVICE ID]/
+│   │           ├── environment_key.tacenva
+│   │           └── [ENVIRONMENT VALUE:ENVIRONMENT ID].tacenva
+│   │           └── [ENVIRONMENT VALUE:local].tacenva
+│   │
+│   ├── 01M5P98T74N06J03F8JCZTJ8EX/
+│   │   └── vault/
+│   │       ├── 01M5P99PSNWE1KGTK0CMXDGD2Y.tacenva
+│   │       ├── [VAULT RECORD:VAULT ID].tacenva
+│   │       └── vault.tacenva
+│   │
+│   └── 01M5PMBH9YC52RMK99Z2R4H0W1/
+│       └── vault/
+│           └── vault.tacenva
+│
+├── source-of-truth.tacenva
+└── tacenva.db
