@@ -2,6 +2,7 @@ package environment
 
 import (
 	"errors"
+	"path/filepath"
 	"strings"
 
 	"github.com/tacenva/tacenva-core/genericerror"
@@ -18,8 +19,8 @@ import (
 type SotService struct {
 	*baseService
 
-	environmentDir *string
-	Local          *LocalService
+	serviceDir *string
+	Local      *LocalService
 }
 
 func NewSotService(
@@ -31,14 +32,14 @@ func NewSotService(
 
 	s.Local = NewLocalService(
 		s.environmentvalueService,
-		&s.environmentDir,
+		&s.serviceDir,
 	)
 
 	return s
 }
 
-func (s *SotService) SetConfig(environmentDir string) {
-	s.environmentDir = &environmentDir
+func (s *SotService) SetConfig(serviceDir string) {
+	s.serviceDir = &serviceDir
 }
 
 func (s *SotService) create(
@@ -71,8 +72,13 @@ func (s *SotService) Create(
 	s.coordinator.BeginWrite()
 	defer s.coordinator.EndWrite()
 
-	if environment == nil {
-		return genericerror.ErrRequired("environment")
+	if err := genericerror.ValidateRequired(map[string]any{
+		"environment":    environment,
+		"environment id": environment.ID,
+		"service id":     environment.ServiceID,
+		"service dir":    s.serviceDir,
+	}); err != nil {
+		return err
 	}
 
 	if err := s.verifyWriterAccess(authorizedUser); err != nil {
@@ -105,12 +111,13 @@ func (s *SotService) Create(
 			return err
 		}
 
-		if s.environmentDir == nil {
-			return genericerror.ErrRequired("environment dir")
-		}
+		environmetDir := filepath.Join(
+			*s.serviceDir,
+			environment.ServiceID,
+		)
 
 		if err := s.environmentvalueService.Init(
-			*s.environmentDir,
+			environmetDir,
 			environment.ID,
 			unwrappedEnvironmentKey,
 		); err != nil {
@@ -213,36 +220,42 @@ func (s *SotService) Update(
 
 func (s *SotService) delete(
 	tx *gorm.DB,
+	serviceID string,
 	environmentID string,
 ) error {
 	if err := s.repository.Delete(tx, environmentID); err != nil {
 		return err
 	}
 
-	if s.environmentDir == nil {
-		return genericerror.ErrRequired("environment dir")
+	if s.serviceDir == nil {
+		return genericerror.ErrRequired("service dir")
 	}
 
+	environmentDir := filepath.Join(
+		*s.serviceDir,
+		serviceID,
+	)
+
 	return s.environmentvalueService.Destroy(
-		*s.environmentDir,
+		environmentDir,
 		environmentID,
 	)
 }
 
 func (s *SotService) Delete(
 	authorizedUser *tacenvaentity.User,
-	environmentID string,
+	environment *entity.Environment,
 	sotID string,
 	lastChangeID *string,
 ) error {
 	s.coordinator.BeginWrite()
 	defer s.coordinator.EndWrite()
 
-	if err := s.verifyEnvironmentAccess(authorizedUser, environmentID); err != nil {
+	if err := s.verifyEnvironmentAccess(authorizedUser, environment.ID); err != nil {
 		return err
 	}
 
-	environment, err := s.repository.FindByID(environmentID)
+	environment, err := s.repository.FindByID(environment.ID)
 	if err != nil {
 		return err
 	}
@@ -252,7 +265,7 @@ func (s *SotService) Delete(
 	}
 
 	return s.repository.db.Transaction(func(tx *gorm.DB) error {
-		if err := s.delete(tx, environment.ID); err != nil {
+		if err := s.delete(tx, environment.ServiceID, environment.ID); err != nil {
 			return err
 		}
 
@@ -282,37 +295,34 @@ func (s *SotService) applyChanges(
 	for _, change := range appliedChanges.SyncChanges {
 		environmentID := change.EntityID
 
+		changeData, exists := appliedChanges.EnvironmentChangeDataList[contract.EnvironmentID(environmentID)]
+		if !exists {
+			continue
+		}
+
+		environment := changeData.Environment
+
 		switch change.Operation {
 		case tacenvaentity.OperationCreate:
-			changeData, exists := appliedChanges.EnvironmentChangeDataList[contract.EnvironmentID(environmentID)]
-			if !exists {
-				continue
-			}
-
 			if err := s.create(
 				tx,
-				&changeData.Environment,
+				&environment,
 				changeData.EnvironmentAccessList,
 			); err != nil {
 				return err
 			}
 
 		case tacenvaentity.OperationUpdate:
-			changeData, exists := appliedChanges.EnvironmentChangeDataList[contract.EnvironmentID(environmentID)]
-			if !exists {
-				continue
-			}
-
 			if err := s.update(
 				tx,
-				&changeData.Environment,
+				&environment,
 				changeData.EnvironmentAccessList,
 			); err != nil {
 				return err
 			}
 
 		case tacenvaentity.OperationDelete:
-			if err := s.delete(tx, environmentID); err != nil {
+			if err := s.delete(tx, environment.ServiceID, environmentID); err != nil {
 				return err
 			}
 		}

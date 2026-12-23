@@ -3,6 +3,7 @@ package environment
 import (
 	"errors"
 	"fmt"
+	"path/filepath"
 	"slices"
 	"strings"
 
@@ -22,10 +23,10 @@ import (
 
 type ReplicaService struct {
 	*baseService
-	currentEnvironmentDir *string
-	tacenvaDB             *database.DB
-	environmentFile       *database.DatabaseFile
-	changeBy              string
+	serviceDir      *string
+	tacenvaDB       *database.DB
+	environmentFile *database.DatabaseFile
+	changeBy        string
 
 	Local *LocalService
 }
@@ -40,17 +41,17 @@ func NewReplicaService(
 
 	s.Local = NewLocalService(
 		s.environmentvalueService,
-		&s.currentEnvironmentDir,
+		&s.serviceDir,
 	)
 
 	return s
 }
 
 func (s *ReplicaService) SetConfig(
-	environmentDir string,
+	serviceDir string,
 	masterKey string,
 ) error {
-	db := database.New(environmentDir)
+	db := database.New(serviceDir)
 
 	environmentFile, err := db.File(
 		"environment",
@@ -61,7 +62,7 @@ func (s *ReplicaService) SetConfig(
 		return err
 	}
 
-	s.currentEnvironmentDir = &environmentDir
+	s.serviceDir = &serviceDir
 	s.tacenvaDB = db
 	s.environmentFile = environmentFile
 
@@ -127,12 +128,17 @@ func (s *ReplicaService) Create(
 		return err
 	}
 
-	if s.currentEnvironmentDir == nil {
-		return genericerror.ErrRequired("environment dir")
+	if s.serviceDir == nil {
+		return genericerror.ErrRequired("service dir")
 	}
 
+	environmentDir := filepath.Join(
+		*s.serviceDir,
+		environment.ServiceID,
+	)
+
 	return s.environmentvalueService.Init(
-		*s.currentEnvironmentDir,
+		environmentDir,
 		environment.ID,
 		environmentKey,
 	)
@@ -182,30 +188,33 @@ func (s *ReplicaService) Update(
 }
 
 func (s *ReplicaService) Delete(
-	environmentID string,
+	environment *entity.Environment,
 	sotID string,
 	lastChangeID *string,
 ) error {
 	s.coordinator.BeginWrite()
 	defer s.coordinator.EndWrite()
 
-	environmentID = strings.TrimSpace(environmentID)
-	if environmentID == "" {
-		return genericerror.ErrRequired("environment id")
+	if err := genericerror.ValidateRequired(map[string]any{
+		"environment":    environment,
+		"environment id": environment.ID,
+		"service id":     environment.ServiceID,
+	}); err != nil {
+		return err
 	}
 
 	err := transactionmanager.Transaction(
 		s.repository.db,
 		s.environmentFile,
 		func(gormTx *gorm.DB, fileTx *database.DatabaseFile) error {
-			if err := fileTx.Delete(environmentID).Error; err != nil {
+			if err := fileTx.Delete(environment.ID).Error; err != nil {
 				return err
 			}
 
 			return s.repository.RecordChange(
 				gormTx,
 				lastChangeID,
-				environmentID,
+				environment.ID,
 				tacenvaentity.OperationDelete,
 				sotID,
 				s.changeBy,
@@ -216,13 +225,18 @@ func (s *ReplicaService) Delete(
 		return err
 	}
 
-	if s.currentEnvironmentDir == nil {
-		return genericerror.ErrRequired("environment dir")
+	if s.serviceDir == nil {
+		return genericerror.ErrRequired("service dir")
 	}
 
+	environmentDir := filepath.Join(
+		*s.serviceDir,
+		environment.ServiceID,
+	)
+
 	return s.environmentvalueService.Destroy(
-		*s.currentEnvironmentDir,
-		environmentID,
+		environmentDir,
+		environment.ID,
 	)
 }
 
@@ -314,23 +328,26 @@ func (s *ReplicaService) applyChanges(
 	replicaAccessGroupID string,
 	appliedChanges *contract.PendingEnvironmentChange,
 ) error {
+	if s.serviceDir == nil {
+		return genericerror.ErrRequired("service dir")
+	}
+
 	for _, change := range appliedChanges.SyncChanges {
 		environmentID := change.EntityID
 
+		changeData, exists := appliedChanges.EnvironmentChangeDataList[contract.EnvironmentID(environmentID)]
+		if !exists {
+			continue
+		}
+
+		if len(changeData.EnvironmentAccessList) == 0 {
+			continue
+		}
+
+		environment := changeData.Environment
 		switch change.Operation {
 		case tacenvaentity.OperationCreate, tacenvaentity.OperationUpdate:
-			changeData, exists := appliedChanges.EnvironmentChangeDataList[contract.EnvironmentID(environmentID)]
-			if !exists {
-				continue
-			}
-
-			if len(changeData.EnvironmentAccessList) == 0 {
-				continue
-			}
-
-			environment := changeData.Environment
 			found := false
-
 			for _, access := range changeData.EnvironmentAccessList {
 				if access.AccessGroupID != replicaAccessGroupID {
 					continue
@@ -380,12 +397,13 @@ func (s *ReplicaService) applyChanges(
 				return err
 			}
 
-			if s.currentEnvironmentDir == nil {
-				return genericerror.ErrRequired("environment dir")
-			}
+			environmentDir := filepath.Join(
+				*s.serviceDir,
+				environment.ServiceID,
+			)
 
 			if err := s.environmentvalueService.Destroy(
-				*s.currentEnvironmentDir,
+				environmentDir,
 				environmentID,
 			); err != nil {
 				return err
