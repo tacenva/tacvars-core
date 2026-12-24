@@ -1,0 +1,196 @@
+package environmentrecord
+
+import (
+	"github.com/oklog/ulid/v2"
+	"github.com/tacenva/tacenva-core/entity"
+	"github.com/tacenva/tacenva-core/genericerror"
+	"github.com/tacenva/tacvars-core/contract"
+	"github.com/tacenva/tacvars-core/environmentkey"
+	"github.com/tacenva/tacvars-core/environmentvalue"
+)
+
+type RemoteService struct {
+	environmentvalueService *environmentvalue.RemoteService
+	environmentkeyService   *environmentkey.RemoteService
+}
+
+func NewRemoteService(
+	environmentvalueService *environmentvalue.RemoteService,
+	environmentkeyService *environmentkey.RemoteService,
+) *RemoteService {
+	return &RemoteService{
+		environmentvalueService: environmentvalueService,
+		environmentkeyService:   environmentkeyService,
+	}
+}
+
+func (r *RemoteService) GetBlob(
+	authorizer *entity.User,
+	serviceDir string,
+	serviceID string,
+	filename string,
+) ([]byte, error) {
+	if filename == "environment_key" {
+		return r.environmentkeyService.GetBlob(
+			authorizer,
+			serviceDir,
+			serviceID,
+			filename,
+			authorizer.AccessUnit.SotID,
+		)
+	}
+
+	if _, err := ulid.Parse(filename); err == nil {
+		return r.environmentvalueService.GetBlob(
+			authorizer,
+			serviceDir,
+			serviceID,
+			filename,
+			authorizer.AccessUnit.SotID,
+		)
+	}
+
+	return nil, genericerror.ErrRequired("filename")
+}
+
+func (r *RemoteService) StoreBlob(
+	authorizer *entity.User,
+	serviceDir string,
+	serviceID string,
+	filename string,
+	encryptedData []byte,
+) error {
+	if filename == "environment_key" {
+		return r.environmentkeyService.StoreBlob(
+			authorizer,
+			serviceDir,
+			serviceID,
+			filename,
+			encryptedData,
+		)
+	}
+
+	if _, err := ulid.Parse(filename); err == nil {
+		return r.environmentvalueService.StoreBlob(
+			authorizer,
+			serviceDir,
+			serviceID,
+			filename,
+			encryptedData,
+		)
+	}
+
+	return genericerror.ErrRequired("filename")
+}
+
+func (r *RemoteService) PopulateChangeCount(
+	authorizer *entity.User,
+	serviceID string,
+	recordMetadata *contract.EnvironmentRecordChangeMetadata,
+) error {
+	keyCount, err := r.environmentkeyService.GetChangeCount(
+		authorizer.AccessUnit.SotID,
+		serviceID,
+		recordMetadata.Key.ChangeID,
+	)
+	if err != nil {
+		return err
+	}
+
+	recordMetadata.Key.Count = keyCount
+
+	for id, valueMetadata := range recordMetadata.Values {
+		valueCount, err := r.environmentvalueService.GetChangeCount(
+			authorizer.AccessUnit.SotID,
+			serviceID,
+			valueMetadata.ChangeID,
+		)
+		if err != nil {
+			return err
+		}
+
+		valueMetadata.Count = valueCount
+		recordMetadata.Values[id] = valueMetadata
+	}
+
+	return nil
+}
+
+func (r *RemoteService) GetChangesAfter(
+	authorizer *entity.User,
+	serviceDir string,
+	serviceID string,
+	recordMetadata *contract.EnvironmentRecordChangeMetadata,
+) (
+	*contract.PendingEnvironmentRecordChange,
+	error,
+) {
+	pending := &contract.PendingEnvironmentRecordChange{
+		Values: make(
+			map[contract.EnvironmentID]contract.EnvironmentRecordChange,
+			len(recordMetadata.Values),
+		),
+		Metadata: recordMetadata,
+	}
+
+	keyChange, err := r.environmentkeyService.GetChangesAfter(
+		authorizer.AccessUnit.SotID,
+		serviceDir,
+		serviceID,
+		&recordMetadata.Key,
+	)
+	if err != nil {
+		return nil, err
+	}
+
+	pending.Key = *keyChange
+
+	for id, valueMetadata := range recordMetadata.Values {
+		valueChange, err := r.environmentvalueService.GetChangesAfter(
+			authorizer.AccessUnit.SotID,
+			serviceDir,
+			serviceID,
+			&valueMetadata,
+		)
+		if err != nil {
+			return nil, err
+		}
+
+		pending.Values[id] = *valueChange
+	}
+
+	return pending, nil
+}
+
+func (r *RemoteService) Sync(
+	authorizer *entity.User,
+	serviceDir string,
+	serviceID string,
+	recordChange *contract.PendingEnvironmentRecordChange,
+) error {
+	if err := r.environmentkeyService.SyncOnSot(
+		authorizer,
+		serviceDir,
+		serviceID,
+		&recordChange.Metadata.Key,
+		&recordChange.Key,
+	); err != nil {
+		return err
+	}
+
+	for id, valueChange := range recordChange.Values {
+		valueMetadata := recordChange.Metadata.Values[id]
+
+		if err := r.environmentvalueService.SyncOnSot(
+			authorizer,
+			serviceDir,
+			serviceID,
+			&valueMetadata,
+			&valueChange,
+		); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}

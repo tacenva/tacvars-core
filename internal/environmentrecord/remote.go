@@ -1,6 +1,7 @@
 package environmentrecord
 
 import (
+	"path/filepath"
 	"strings"
 
 	"github.com/tacenva/database"
@@ -24,8 +25,8 @@ type Remote struct {
 	repository  *Repository
 	coordinator *snapshot.Coordinator
 
-	environmentDir string
-	sotID          string
+	// serviceDir string
+	// sotID      string
 
 	serviceAccessExists ServiceAccessExists
 }
@@ -49,13 +50,13 @@ func NewRemoteService(
 	}, nil
 }
 
-func (s *Remote) SetConfig(
-	environmentDir string,
-	sotID string,
-) {
-	s.environmentDir = environmentDir
-	s.sotID = sotID
-}
+// func (s *Remote) SetConfig(
+// 	serviceDir string,
+// 	sotID string,
+// ) {
+// 	// s.serviceDir = serviceDir
+// 	// s.sotID = sotID
+// }
 
 func (s *Remote) VerifyServiceAccess(
 	authorizedUser *tacenvaentity.User,
@@ -87,26 +88,35 @@ func (s *Remote) VerifyServiceAccess(
 
 func (s *Remote) GetBlob(
 	authorizer *tacenvaentity.User,
+	serviceDir string,
 	serviceID string,
+	filename string,
 	sotID string,
 ) ([]byte, error) {
 	if authorizer == nil || !authorizer.IsApproved() {
 		return nil, s.config.ErrForbidden
 	}
 
-	serviceID = strings.TrimSpace(serviceID)
-	if serviceID == "" {
+	filename = strings.TrimSpace(filename)
+	if filename == "" {
 		return nil, s.config.ErrEnvironmentIDEmpty
 	}
 
-	db := database.New(s.environmentDir)
+	environmentDir := filepath.Join(
+		serviceDir,
+		serviceID,
+	)
 
-	return db.ReadMetadataOnly(serviceID)
+	db := database.New(environmentDir)
+
+	return db.ReadMetadataOnly(filename)
 }
 
 func (s *Remote) StoreBlob(
 	authorizer *tacenvaentity.User,
+	serviceDir string,
 	serviceID string,
+	filename string,
 	data []byte,
 ) error {
 	s.coordinator.BeginWrite()
@@ -116,33 +126,46 @@ func (s *Remote) StoreBlob(
 		return err
 	}
 
-	serviceID = strings.TrimSpace(serviceID)
-	if serviceID == "" {
+	filename = strings.TrimSpace(filename)
+	if filename == "" {
 		return s.config.ErrEnvironmentIDEmpty
 	}
 
-	db := database.New(s.environmentDir)
+	environmentDir := filepath.Join(
+		serviceDir,
+		serviceID,
+	)
 
-	return db.Write(serviceID, data)
+	db := database.New(environmentDir)
+
+	return db.Write(filename, data)
 }
 
 func (s *Remote) GetChangesAfter(
+	sotID string,
+	serviceDir string,
 	serviceID string,
 	changeMetadata *tacenvacontract.ChangeMetadata,
-) (*contract.ServiceRecordChange, error) {
-	return s.repository.GetChangesAfter(
-		s.environmentDir,
+) (*contract.EnvironmentRecordChange, error) {
+	environmentDir := filepath.Join(
+		serviceDir,
 		serviceID,
-		s.sotID,
+	)
+
+	return s.repository.GetChangesAfter(
+		environmentDir,
+		serviceID,
+		sotID,
 		changeMetadata,
 	)
 }
 
 func (s *Remote) SyncOnSot(
 	authorizer *tacenvaentity.User,
+	serviceDir string,
 	serviceID string,
 	changeMetadata *tacenvacontract.ChangeMetadata,
-	replicaChanges *contract.ServiceRecordChange,
+	replicaChanges *contract.EnvironmentRecordChange,
 ) error {
 	s.coordinator.BeginWrite()
 	defer s.coordinator.EndWrite()
@@ -160,10 +183,15 @@ func (s *Remote) SyncOnSot(
 		return err
 	}
 
+	environmentDir := filepath.Join(
+		serviceDir,
+		serviceID,
+	)
+
 	return s.repository.SyncOnSot(
 		authorizer,
-		s.environmentDir,
-		s.sotID,
+		environmentDir,
+		authorizer.AccessUnit.SotID,
 		serviceID,
 		changeMetadata,
 		replicaChanges,
@@ -171,21 +199,23 @@ func (s *Remote) SyncOnSot(
 }
 
 func (s *Remote) GetChangeCount(
+	sotID string,
 	serviceID string,
 	startID string,
 ) (int64, error) {
 	return s.syncService.GetChangeCount(
-		s.sotID,
+		sotID,
 		s.repository.GetEntityName(serviceID),
 		startID,
 	)
 }
 
 func (s *Remote) GetSyncLatestChangeId(
+	sotID string,
 	serviceID string,
 ) (string, error) {
 	return s.repository.GetSyncLatestChangeId(
-		s.sotID,
+		sotID,
 		serviceID,
 	)
 }

@@ -15,5 +15,5 @@ type PendingEnvironmentChange struct {
 	SyncChanges               []tacenvaentity.SyncChange              `json:"sync_changes"`
 	EnvironmentChangeDataList map[EnvironmentID]EnvironmentChangeData `json:"environment_change_data_list,omitempty"`
 
-	Metadata tacenvacontract.ChangeMetadata `json:"var,omitempty"`
+	Metadata tacenvacontract.ChangeMetadata `json:"metadata,omitempty"`
 }

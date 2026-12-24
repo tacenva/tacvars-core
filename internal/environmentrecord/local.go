@@ -150,7 +150,7 @@ func (s *Local[T]) simulateEncryption(
 
 func (s *Local[T]) GetChangesAfter(
 	changeMetadata *tacenvacontract.ChangeMetadata,
-) (*contract.ServiceRecordChange, error) {
+) (*contract.EnvironmentRecordChange, error) {
 	return s.repository.GetChangesAfter(
 		s.currentEnvironmentDir,
 		s.serviceID,
@@ -162,7 +162,7 @@ func (s *Local[T]) GetChangesAfter(
 func (s *Local[T]) SyncOnSot(
 	authorizer *tacenvaentity.User,
 	changeMetadata *tacenvacontract.ChangeMetadata,
-	replicaChanges *contract.ServiceRecordChange,
+	replicaChanges *contract.EnvironmentRecordChange,
 ) error {
 	s.coordinator.BeginWrite()
 	defer s.coordinator.EndWrite()
@@ -178,8 +178,8 @@ func (s *Local[T]) SyncOnSot(
 }
 
 func (s *Local[T]) SyncOnReplica(
-	changeBase *contract.ServiceRecordChange,
-	changeComp *contract.ServiceRecordChange,
+	changeBase *contract.EnvironmentRecordChange,
+	changeComp *contract.EnvironmentRecordChange,
 ) error {
 	s.coordinator.BeginWrite()
 	defer s.coordinator.EndWrite()

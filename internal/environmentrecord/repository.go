@@ -119,7 +119,7 @@ func (r *Repository) GetChangesAfter(
 	serviceID string,
 	sotID string,
 	changeMetadata *tacenvacontract.ChangeMetadata,
-) (*contract.ServiceRecordChange, error) {
+) (*contract.EnvironmentRecordChange, error) {
 	if serviceID == "" {
 		return nil, r.config.ErrEnvironmentIDEmpty
 	}
@@ -169,7 +169,7 @@ func (r *Repository) GetChangesAfter(
 		encryptedRecords[recordID] = record
 	}
 
-	return &contract.ServiceRecordChange{
+	return &contract.EnvironmentRecordChange{
 		SyncChanges:      changes,
 		EncryptedRecords: encryptedRecords,
 	}, nil
@@ -177,7 +177,7 @@ func (r *Repository) GetChangesAfter(
 
 func (r *Repository) applyChange(
 	fileTx *database.DatabaseFile,
-	recordChange *contract.ServiceRecordChange,
+	recordChange *contract.EnvironmentRecordChange,
 ) error {
 	if recordChange == nil {
 		return nil
@@ -246,9 +246,9 @@ func (r *Repository) GetSyncLatestChangeId(
 }
 
 func (r *Repository) mergePendingChanges(
-	base *contract.ServiceRecordChange,
-	comp *contract.ServiceRecordChange,
-) *contract.ServiceRecordChange {
+	base *contract.EnvironmentRecordChange,
+	comp *contract.EnvironmentRecordChange,
+) *contract.EnvironmentRecordChange {
 	if base == nil {
 		return nil
 	}
@@ -269,7 +269,7 @@ func (r *Repository) mergePendingChanges(
 		nil,
 	)
 
-	return &contract.ServiceRecordChange{
+	return &contract.EnvironmentRecordChange{
 		SyncChanges:      changes,
 		EncryptedRecords: data,
 	}
@@ -293,8 +293,8 @@ func (r *Repository) SyncOnReplica(
 	environmentDir string,
 	sotID string,
 	serviceID string,
-	changeBase *contract.ServiceRecordChange,
-	changeComp *contract.ServiceRecordChange,
+	changeBase *contract.EnvironmentRecordChange,
+	changeComp *contract.EnvironmentRecordChange,
 ) error {
 	appliedChanges := r.mergePendingChanges(
 		changeBase,
@@ -352,7 +352,7 @@ func (r *Repository) SyncOnSot(
 	sotID string,
 	serviceID string,
 	changeMetadata *tacenvacontract.ChangeMetadata,
-	replicaChanges *contract.ServiceRecordChange,
+	replicaChanges *contract.EnvironmentRecordChange,
 ) error {
 	if authorizer == nil {
 		return errors.New("auth is required")
