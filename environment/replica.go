@@ -3,7 +3,6 @@ package environment
 import (
 	"errors"
 	"fmt"
-	"path/filepath"
 	"slices"
 	"strings"
 
@@ -132,13 +131,9 @@ func (s *ReplicaService) Create(
 		return genericerror.ErrRequired("service dir")
 	}
 
-	environmentDir := filepath.Join(
+	return s.environmentvalueService.Init(
 		*s.serviceDir,
 		environment.ServiceID,
-	)
-
-	return s.environmentvalueService.Init(
-		environmentDir,
 		environment.ID,
 		environmentKey,
 	)
@@ -229,13 +224,9 @@ func (s *ReplicaService) Delete(
 		return genericerror.ErrRequired("service dir")
 	}
 
-	environmentDir := filepath.Join(
+	return s.environmentvalueService.Destroy(
 		*s.serviceDir,
 		environment.ServiceID,
-	)
-
-	return s.environmentvalueService.Destroy(
-		environmentDir,
 		environment.ID,
 	)
 }
@@ -397,13 +388,9 @@ func (s *ReplicaService) applyChanges(
 				return err
 			}
 
-			environmentDir := filepath.Join(
+			if err := s.environmentvalueService.Destroy(
 				*s.serviceDir,
 				environment.ServiceID,
-			)
-
-			if err := s.environmentvalueService.Destroy(
-				environmentDir,
 				environmentID,
 			); err != nil {
 				return err

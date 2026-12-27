@@ -14,6 +14,8 @@ type Service struct {
 
 	WrappedKey string   `json:"wrapped_key,omitempty" gorm:"-"`
 	GroupIDs   []string `json:"group_ids" gorm:"serializer:json;type:text;not null"`
+
+	Environments []Environment `json:"environments,omitempty" gorm:"foreignKey:ServiceID;references:ID;constraint:OnDelete:CASCADE,OnUpdate:CASCADE"`
 }
 
 func (p *Service) BeforeCreate(tx *gorm.DB) error {

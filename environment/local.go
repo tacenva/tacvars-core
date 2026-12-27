@@ -50,22 +50,20 @@ func (l *LocalService) environmentDir(
 }
 
 func (l *LocalService) Create(
+	serviceDir,
 	serviceID string,
 	masterKey string,
 ) error {
-	environmentDir, err := l.environmentDir(serviceID)
-	if err != nil {
-		return err
-	}
-
 	return l.environmentvalueService.Init(
-		environmentDir,
+		serviceDir,
+		serviceID,
 		localEnvironmentValueFilename,
 		masterKey,
 	)
 }
 
 func (l *LocalService) Delete(
+	serviceDir,
 	serviceID string,
 ) error {
 	environmentDir, err := l.environmentDir(serviceID)
@@ -74,6 +72,7 @@ func (l *LocalService) Delete(
 	}
 
 	return l.environmentvalueService.Destroy(
+		serviceDir,
 		environmentDir,
 		localEnvironmentValueFilename,
 	)

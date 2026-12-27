@@ -103,6 +103,7 @@ func (r *RemoteService) PopulateChangeCount(
 		valueCount, err := r.environmentvalueService.GetChangeCount(
 			authorizer.AccessUnit.SotID,
 			serviceID,
+			id,
 			valueMetadata.ChangeID,
 		)
 		if err != nil {
@@ -150,6 +151,7 @@ func (r *RemoteService) GetChangesAfter(
 			authorizer.AccessUnit.SotID,
 			serviceDir,
 			serviceID,
+			id,
 			&valueMetadata,
 		)
 		if err != nil {
@@ -185,6 +187,7 @@ func (r *RemoteService) Sync(
 			authorizer,
 			serviceDir,
 			serviceID,
+			id,
 			&valueMetadata,
 			&valueChange,
 		); err != nil {

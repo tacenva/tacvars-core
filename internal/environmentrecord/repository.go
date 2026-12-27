@@ -45,39 +45,45 @@ func (r *Repository) Transaction(
 	return r.db.Transaction(fn)
 }
 
-// func (r *Repository) IsAllowedToChange(
-// 	serviceID string,
-// 	groupID string,
-// ) (bool, error) {
-// 	var service entity.Service
+func (r *Repository) IsAllowedToChange(
+	refID string,
+	groupID string,
+) (bool, error) {
+	tableName := r.db.NamingStrategy.TableName(
+		r.config.AggregateTableName,
+	)
 
-// 	err := r.db.
-// 		Where(`
-// 			EXISTS (
-// 				SELECT 1
-// 				FROM json_each(
-// 					CASE
-// 						WHEN json_valid(services.group_ids)
-// 						THEN services.group_ids
-// 						ELSE '[]'
-// 					END
-// 				)
-// 				WHERE json_each.value = ?
-// 			)
-// 			AND services.id = ?
-// 		`, groupID, serviceID).
-// 		First(&service).
-// 		Error
+	var count int64
 
-// 	if errors.Is(err, gorm.ErrRecordNotFound) {
-// 		return false, nil
-// 	}
-// 	if err != nil {
-// 		return false, err
-// 	}
+	query := fmt.Sprintf(`
+		SELECT COUNT(*)
+		FROM %s
+		WHERE %s.id = ?
+		AND EXISTS (
+			SELECT 1
+			FROM json_each(
+				CASE
+					WHEN json_valid(%s.group_ids)
+					THEN %s.group_ids
+					ELSE '[]'
+				END
+			)
+			WHERE json_each.value = ?
+		)
+	`, tableName, tableName, tableName, tableName)
 
-// 	return true, nil
-// }
+	err := r.db.Raw(
+		query,
+		refID,
+		groupID,
+	).Scan(&count).Error
+
+	if err != nil {
+		return false, err
+	}
+
+	return count > 0, nil
+}
 
 func (r *Repository) GetEntityName(
 	serviceID string,
@@ -92,7 +98,7 @@ func (r *Repository) Destroy(
 	recordFilename = strings.TrimSpace(recordFilename)
 
 	if recordFilename == "" {
-		return r.config.ErrEnvironmentIDEmpty
+		return r.config.ErrServiceIDEmpty
 	}
 
 	db := database.New(environmentDir)
@@ -119,14 +125,15 @@ func (r *Repository) GetChangesAfter(
 	serviceID string,
 	sotID string,
 	changeMetadata *tacenvacontract.ChangeMetadata,
+	entityParts ...string,
 ) (*contract.EnvironmentRecordChange, error) {
 	if serviceID == "" {
-		return nil, r.config.ErrEnvironmentIDEmpty
+		return nil, r.config.ErrServiceIDEmpty
 	}
 
 	changes, err := r.syncService.GetChangesAfter(
 		sotID,
-		r.GetEntityName(serviceID),
+		r.config.GetEntityName(serviceID, entityParts...),
 		changeMetadata,
 	)
 	if err != nil {
@@ -222,21 +229,43 @@ func (r *Repository) GetChangeCount(
 	sotID string,
 	serviceID string,
 	startID string,
+	entityParts ...string,
 ) (int64, error) {
 	return r.syncService.GetChangeCount(
 		sotID,
-		r.GetEntityName(serviceID),
+		r.config.GetEntityName(serviceID, entityParts...),
 		startID,
+	)
+}
+
+func (r *Repository) RecordChange(
+	tx *gorm.DB,
+	syncChangeID *string,
+	entityName string,
+	entityID string,
+	operation tacenvaentity.SyncOperation,
+	sotID string,
+	changedBy string,
+) error {
+	return r.syncService.RecordChange(
+		tx,
+		syncChangeID,
+		entityName,
+		entityID,
+		operation,
+		sotID,
+		changedBy,
 	)
 }
 
 func (r *Repository) GetSyncLatestChangeId(
 	sotID string,
 	serviceID string,
+	entityParts ...string,
 ) (string, error) {
 	state, err := r.syncService.GetSyncState(
 		sotID,
-		r.GetEntityName(serviceID),
+		r.config.GetEntityName(serviceID, entityParts...),
 	)
 	if err != nil {
 		return "", err
@@ -280,11 +309,12 @@ func (r *Repository) insertSyncChanges(
 	sotID string,
 	serviceID string,
 	changes []tacenvaentity.SyncChange,
+	entityParts ...string,
 ) error {
 	return r.syncService.InsertSyncChanges(
 		tx,
 		sotID,
-		r.GetEntityName(serviceID),
+		r.config.GetEntityName(serviceID, entityParts...),
 		changes,
 	)
 }
@@ -295,6 +325,7 @@ func (r *Repository) SyncOnReplica(
 	serviceID string,
 	changeBase *contract.EnvironmentRecordChange,
 	changeComp *contract.EnvironmentRecordChange,
+	entityParts ...string,
 ) error {
 	appliedChanges := r.mergePendingChanges(
 		changeBase,
@@ -328,6 +359,7 @@ func (r *Repository) SyncOnReplica(
 				sotID,
 				serviceID,
 				changeBase.SyncChanges,
+				entityParts...,
 			)
 		},
 	)
@@ -336,12 +368,13 @@ func (r *Repository) SyncOnReplica(
 func (r *Repository) SetSyncStateToBeLatest(
 	sotID string,
 	serviceID string,
+	entityParts ...string,
 ) error {
 	return r.syncService.Transaction(func(tx *gorm.DB) error {
 		return r.syncService.SetSyncStateToBeLatest(
 			tx,
 			sotID,
-			r.GetEntityName(serviceID),
+			r.config.GetEntityName(serviceID, entityParts...),
 		)
 	})
 }
@@ -353,27 +386,29 @@ func (r *Repository) SyncOnSot(
 	serviceID string,
 	changeMetadata *tacenvacontract.ChangeMetadata,
 	replicaChanges *contract.EnvironmentRecordChange,
+	entityParts ...string,
 ) error {
 	if authorizer == nil {
 		return errors.New("auth is required")
 	}
 
-	// isAllowed, err := r.IsAllowedToChange(
-	// 	serviceID,
-	// 	authorizer.AccessUnit.GroupID,
-	// )
-	// if err != nil {
-	// 	return err
-	// }
-	// if !isAllowed {
-	// 	return r.config.ErrForbidden
-	// }
+	isAllowed, err := r.IsAllowedToChange(
+		serviceID,
+		authorizer.AccessUnit.GroupID,
+	)
+	if err != nil {
+		return err
+	}
+	if !isAllowed {
+		return r.config.ErrForbidden
+	}
 
 	sotChanges, err := r.GetChangesAfter(
 		environmentDir,
 		serviceID,
 		sotID,
 		changeMetadata,
+		entityParts...,
 	)
 	if err != nil {
 		return err
@@ -419,6 +454,7 @@ func (r *Repository) SyncOnSot(
 				sotID,
 				serviceID,
 				replicaChanges.SyncChanges,
+				entityParts...,
 			)
 		},
 	)

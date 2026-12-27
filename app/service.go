@@ -9,6 +9,7 @@ import (
 
 	"github.com/tacenva/tacvars-core/environment"
 	"github.com/tacenva/tacvars-core/environmentkey"
+	"github.com/tacenva/tacvars-core/environmentrecord"
 	"github.com/tacenva/tacvars-core/environmentvalue"
 	"github.com/tacenva/tacvars-core/internal/environmentaccess"
 	"github.com/tacenva/tacvars-core/internal/groupaccess"
@@ -17,10 +18,11 @@ import (
 )
 
 type Services struct {
-	Service          *service.Service
-	Environment      *environment.Service
-	EnvironmentKey   *environmentkey.LocalService
-	EnvironmentValue *environmentvalue.LocalService
+	Service     *service.Service
+	Environment *environment.Service
+	// EnvironmentKey   *environmentkey.LocalService
+	// EnvironmentValue *environmentvalue.LocalService
+	EnvironmentRecord *environmentrecord.LocalService
 }
 
 func NewServices(
@@ -85,10 +87,16 @@ func NewServices(
 		environmentvalueService,
 	)
 
+	environmentRecordService := environmentrecord.NewLocalService(
+		environmentvalueService,
+		environmentkeyService,
+	)
+
 	return &Services{
-		Service:          serviceService,
-		Environment:      environmentService,
-		EnvironmentKey:   environmentkeyService,
-		EnvironmentValue: environmentvalueService,
+		Service:     serviceService,
+		Environment: environmentService,
+		// EnvironmentKey:   environmentkeyService,
+		// EnvironmentValue: environmentvalueService,
+		EnvironmentRecord: environmentRecordService,
 	}
 }

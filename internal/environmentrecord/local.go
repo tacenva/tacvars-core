@@ -2,11 +2,11 @@ package environmentrecord
 
 import (
 	"errors"
+	"path/filepath"
 	"strings"
 
 	"github.com/tacenva/database"
 	"github.com/tacenva/tacenva-core/snapshot"
-	"github.com/tacenva/tacenva-core/sync"
 	"github.com/tacenva/tacenva-core/transactionmanager"
 	"github.com/tacenva/tacvars-core/contract"
 	"gorm.io/gorm"
@@ -19,19 +19,8 @@ var ErrOperationNil = errors.New("record operation is nil")
 
 type Local[T Record] struct {
 	config      Config
-	syncService *sync.Service
 	repository  *Repository
 	coordinator *snapshot.Coordinator
-
-	currentEnvironmentDir string
-	serviceID             string
-	recordFilename        string
-	recordRawFile         *database.DatabaseFile
-	recordFile            *database.DatabaseFile
-	entityName            string
-	sotID                 string
-
-	RecordFileExist bool
 }
 
 func NewLocalService[T Record](
@@ -44,88 +33,27 @@ func NewLocalService[T Record](
 	}
 
 	return &Local[T]{
-		config:          config,
-		repository:      repository,
-		syncService:     repository.syncService,
-		coordinator:     coordinator,
-		RecordFileExist: false,
+		config:      config,
+		repository:  repository,
+		coordinator: coordinator,
 	}, nil
 }
 
-func (s *Local[T]) OpenRecordDbFile(
-	environmentDir string,
-	recordFilename string,
-	unwrappedRecordKey string,
-) error {
-	db := database.New(environmentDir)
-
-	rawFile, err := db.NewRawFile(recordFilename)
-	if err != nil {
-		s.RecordFileExist = false
-		return err
-	}
-
-	recordFile, err := db.File(
-		recordFilename,
-		unwrappedRecordKey,
-		database.FileModeOpen,
-	)
-	if err != nil {
-		s.RecordFileExist = false
-		return err
-	}
-
-	s.recordRawFile = rawFile
-	s.recordFile = recordFile
-	s.recordFilename = recordFilename
-	s.RecordFileExist = true
-
-	return nil
-}
-
-func (s *Local[T]) SetConfig(
-	environmentDir string,
-	sotID string,
+func (s *Local[T]) Init(
+	serviceDir,
 	serviceID string,
 	recordFilename string,
 	unwrappedRecordKey string,
 ) error {
-	serviceID = strings.TrimSpace(serviceID)
-	recordFilename = strings.TrimSpace(recordFilename)
-
-	if serviceID == "" {
-		return s.config.ErrEnvironmentIDEmpty
-	}
-
-	if recordFilename == "" {
-		return database.ErrNullID
-	}
-
-	s.currentEnvironmentDir = environmentDir
-	s.serviceID = serviceID
-	s.entityName = s.config.GetEntityName(serviceID)
-	s.sotID = sotID
-
-	if err := s.OpenRecordDbFile(
-		environmentDir,
-		recordFilename,
-		unwrappedRecordKey,
-	); err != nil {
-		return err
-	}
-
-	return nil
-}
-
-func (s *Local[T]) Init(
-	environmentDir string,
-	recordFilename string,
-	unwrappedRecordKey string,
-) error {
 	recordFilename = strings.TrimSpace(recordFilename)
 	if recordFilename == "" {
 		return database.ErrNullID
 	}
+
+	environmentDir := filepath.Join(
+		serviceDir,
+		serviceID,
+	)
 
 	db := database.New(environmentDir)
 
@@ -138,95 +66,137 @@ func (s *Local[T]) Init(
 	return err
 }
 
-func (s *Local[T]) DatabaseFile() *database.DatabaseFile {
-	return s.recordFile
-}
-
-func (s *Local[T]) simulateEncryption(
-	record T,
-) (string, error) {
-	return s.recordFile.SimulateEncryption(record)
-}
-
 func (s *Local[T]) GetChangesAfter(
+	sotID,
+	serviceDir,
+	serviceID string,
 	changeMetadata *tacenvacontract.ChangeMetadata,
+	entityParts ...string,
 ) (*contract.EnvironmentRecordChange, error) {
+	environmentDir := filepath.Join(
+		serviceDir,
+		serviceID,
+	)
 	return s.repository.GetChangesAfter(
-		s.currentEnvironmentDir,
-		s.serviceID,
-		s.sotID,
+		environmentDir,
+		serviceID,
+		sotID,
 		changeMetadata,
+		entityParts...,
 	)
 }
 
 func (s *Local[T]) SyncOnSot(
 	authorizer *tacenvaentity.User,
+	serviceDir string,
+	serviceID string,
 	changeMetadata *tacenvacontract.ChangeMetadata,
 	replicaChanges *contract.EnvironmentRecordChange,
+	entityParts ...string,
 ) error {
 	s.coordinator.BeginWrite()
 	defer s.coordinator.EndWrite()
 
+	environmentDir := filepath.Join(
+		serviceDir,
+		serviceID,
+	)
+
 	return s.repository.SyncOnSot(
 		authorizer,
-		s.currentEnvironmentDir,
-		s.sotID,
-		s.serviceID,
+		environmentDir,
+		authorizer.AccessUnit.SotID,
+		serviceID,
 		changeMetadata,
 		replicaChanges,
+		entityParts...,
 	)
 }
 
 func (s *Local[T]) SyncOnReplica(
+	sotID,
+	serviceDir,
+	serviceID string,
 	changeBase *contract.EnvironmentRecordChange,
 	changeComp *contract.EnvironmentRecordChange,
+	entityParts ...string,
 ) error {
 	s.coordinator.BeginWrite()
 	defer s.coordinator.EndWrite()
 
+	environmentDir := filepath.Join(
+		serviceDir,
+		serviceID,
+	)
+
 	return s.repository.SyncOnReplica(
-		s.currentEnvironmentDir,
-		s.sotID,
-		s.serviceID,
+		environmentDir,
+		sotID,
+		serviceID,
 		changeBase,
 		changeComp,
+		entityParts...,
 	)
 }
 
 func (s *Local[T]) GetChangeCount(
+	sotID,
+	serviceID string,
 	startID string,
+	entityParts ...string,
 ) (int64, error) {
-	return s.syncService.GetChangeCount(
-		s.sotID,
-		s.entityName,
+	return s.repository.GetChangeCount(
+		sotID,
+		serviceID,
 		startID,
+		entityParts...,
 	)
 }
 
-func (s *Local[T]) GetSyncLatestChangeId() (string, error) {
+func (s *Local[T]) GetSyncLatestChangeId(
+	sotID,
+	serviceID string,
+	entityParts ...string,
+) (string, error) {
 	return s.repository.GetSyncLatestChangeId(
-		s.sotID,
-		s.serviceID,
+		sotID,
+		serviceID,
+		entityParts...,
 	)
 }
 
-func (s *Local[T]) SetSyncStateToBeLatest() error {
+func (s *Local[T]) SetSyncStateToBeLatest(
+	sotID,
+	serviceID string,
+	entityParts ...string,
+) error {
 	s.coordinator.BeginWrite()
 	defer s.coordinator.EndWrite()
 
 	return s.repository.SetSyncStateToBeLatest(
-		s.sotID,
-		s.serviceID,
+		sotID,
+		serviceID,
+		entityParts...,
 	)
 }
 
-func (s *Local[T]) StoreBlob(data []byte) error {
+func (s *Local[T]) StoreBlob(
+	serviceDir,
+	serviceID string,
+	recordFilename string,
+	data []byte,
+) error {
 	s.coordinator.BeginWrite()
 	defer s.coordinator.EndWrite()
 
-	db := database.New(s.currentEnvironmentDir)
+	environmentDir := filepath.Join(
+		serviceDir,
+		serviceID,
+	)
 
-	return db.Write(s.recordFilename, data)
+	db := database.New(environmentDir)
+
+	return db.Write(recordFilename, data)
 }
 
 type Record interface {
@@ -243,19 +213,42 @@ type RecordOperation[T Record] struct {
 type RecordOperations[T Record] []*RecordOperation[T]
 
 func (s *Local[T]) Save(
+	sotID,
+	serviceDir,
+	serviceID string,
+	recordFilename string,
+	unwrappedRecordKey string,
 	recordOperations *RecordOperations[T],
 	lastChangeID *string,
 	changeBy string,
+	entityParts ...string,
 ) error {
 	s.coordinator.BeginWrite()
 	defer s.coordinator.EndWrite()
+
+	environmentDir := filepath.Join(
+		serviceDir,
+		serviceID,
+	)
+
+	db := database.New(environmentDir)
+
+	recordFile, err := db.File(
+		recordFilename,
+		unwrappedRecordKey,
+		database.FileModeOpen,
+	)
+
+	if err != nil {
+		return err
+	}
 
 	for _, recordOperation := range *recordOperations {
 		if recordOperation.Operation == nil || *recordOperation.Operation == tacenvaentity.OperationDelete {
 			continue
 		}
 
-		encryptedBytes, err := s.simulateEncryption(recordOperation.Object)
+		encryptedBytes, err := recordFile.SimulateEncryption(recordOperation.Object)
 		if err != nil {
 			return err
 		}
@@ -263,9 +256,14 @@ func (s *Local[T]) Save(
 		recordOperation.encryptedBytes = []byte(encryptedBytes)
 	}
 
+	recordRawFile, err := db.NewRawFile(recordFilename)
+	if err != nil {
+		return err
+	}
+
 	return transactionmanager.Transaction(
 		s.repository.db,
-		s.recordRawFile,
+		recordRawFile,
 		func(gormTx *gorm.DB, fileTx *database.DatabaseFile) error {
 			for _, recordOperation := range *recordOperations {
 				if recordOperation.Operation == nil {
@@ -305,13 +303,13 @@ func (s *Local[T]) Save(
 					continue
 				}
 
-				if err := s.syncService.RecordChange(
+				if err := s.repository.RecordChange(
 					gormTx,
 					lastChangeID,
-					s.entityName,
+					s.config.GetEntityName(serviceID, entityParts...),
 					objectID,
 					syncOperation,
-					s.sotID,
+					sotID,
 					changeBy,
 				); err != nil {
 					return err
@@ -323,10 +321,30 @@ func (s *Local[T]) Save(
 	)
 }
 
-func (s *Local[T]) List() (map[string]T, error) {
-	var records []T
+func (s *Local[T]) List(
+	serviceDir,
+	serviceID string,
+	recordFilename string,
+	unwrappedRecordKey string,
+) (map[string]T, error) {
+	environmentDir := filepath.Join(
+		serviceDir,
+		serviceID,
+	)
 
-	err := s.recordFile.FindAll(&records).Order("ID ASC").Error
+	db := database.New(environmentDir)
+
+	recordFile, err := db.File(
+		recordFilename,
+		unwrappedRecordKey,
+		database.FileModeOpen,
+	)
+	if err != nil {
+		return nil, err
+	}
+
+	var records []T
+	err = recordFile.FindAll(&records).Order("ID ASC").Error
 	if err != nil {
 		return nil, err
 	}
@@ -341,9 +359,15 @@ func (s *Local[T]) List() (map[string]T, error) {
 }
 
 func (s *Local[T]) Destroy(
-	environmentDir string,
+	serviceDir,
+	serviceID string,
 	recordFilename string,
 ) error {
+	environmentDir := filepath.Join(
+		serviceDir,
+		serviceID,
+	)
+
 	return s.repository.Destroy(
 		environmentDir,
 		recordFilename,

@@ -3,18 +3,24 @@ package environmentvalue
 import (
 	"errors"
 
+	"github.com/tacenva/tacenva-core/contract"
 	"github.com/tacenva/tacenva-core/snapshot"
 	"github.com/tacenva/tacenva-core/sync"
 	"github.com/tacenva/tacvars-core/entity"
 	"github.com/tacenva/tacvars-core/internal/environmentrecord"
 	"gorm.io/gorm"
+
+	tacenvaentity "github.com/tacenva/tacenva-core/entity"
+	tacvarscontract "github.com/tacenva/tacvars-core/contract"
 )
 
 var config = environmentrecord.Config{
-	EntityName:            "environment-value",
-	ErrEnvironmentIDEmpty: errors.New("environment ID is required"),
-	ErrDataEmpty:          errors.New("environment value data is empty"),
-	ErrForbidden:          errors.New("forbidden"),
+	EntityName:        "environment-value",
+	ErrServiceIDEmpty: errors.New("service ID is required"),
+	ErrDataEmpty:      errors.New("environment value data is empty"),
+	ErrForbidden:      errors.New("forbidden"),
+
+	AggregateTableName: "Environment",
 }
 
 type LocalService struct {
@@ -49,6 +55,96 @@ func NewLocalService(
 	}, nil
 }
 
+func (s *LocalService) GetChangesAfter(
+	sotID,
+	serviceDir,
+	serviceID,
+	environmentID string,
+	changeMetadata *contract.ChangeMetadata,
+) (*tacvarscontract.EnvironmentRecordChange, error) {
+	return s.Local.GetChangesAfter(
+		sotID,
+		serviceDir,
+		serviceID,
+		changeMetadata,
+		environmentID,
+	)
+}
+
+func (s *LocalService) SyncOnSot(
+	authorizer *tacenvaentity.User,
+	serviceDir,
+	serviceID,
+	environmentID string,
+	changeMetadata *contract.ChangeMetadata,
+	replicaChanges *tacvarscontract.EnvironmentRecordChange,
+) error {
+	return s.Local.SyncOnSot(
+		authorizer,
+		serviceDir,
+		serviceID,
+		changeMetadata,
+		replicaChanges,
+		environmentID,
+	)
+}
+
+func (s *LocalService) SyncOnReplica(
+	sotID,
+	serviceDir,
+	serviceID,
+	environmentID string,
+	changeBase,
+	changeComp *tacvarscontract.EnvironmentRecordChange,
+) error {
+	return s.Local.SyncOnReplica(
+		sotID,
+		serviceDir,
+		serviceID,
+		changeBase,
+		changeComp,
+		environmentID,
+	)
+}
+
+func (s *LocalService) GetChangeCount(
+	sotID,
+	serviceID,
+	environmentID,
+	startID string,
+) (int64, error) {
+	return s.Local.GetChangeCount(
+		sotID,
+		serviceID,
+		startID,
+		environmentID,
+	)
+}
+
+func (s *LocalService) GetSyncLatestChangeId(
+	sotID,
+	serviceID,
+	environmentID string,
+) (string, error) {
+	return s.Local.GetSyncLatestChangeId(
+		sotID,
+		serviceID,
+		environmentID,
+	)
+}
+
+func (s *LocalService) SetSyncStateToBeLatest(
+	sotID,
+	serviceID,
+	environmentID string,
+) error {
+	return s.Local.SetSyncStateToBeLatest(
+		sotID,
+		serviceID,
+		environmentID,
+	)
+}
+
 type RemoteService struct {
 	*environmentrecord.Remote
 }
@@ -81,6 +177,66 @@ func NewRemoteService(
 	return &RemoteService{
 		Remote: remote,
 	}, nil
+}
+
+func (s *RemoteService) GetChangesAfter(
+	sotID,
+	serviceDir,
+	serviceID,
+	environmentID string,
+	changeMetadata *contract.ChangeMetadata,
+) (*tacvarscontract.EnvironmentRecordChange, error) {
+	return s.Remote.GetChangesAfter(
+		sotID,
+		serviceDir,
+		serviceID,
+		changeMetadata,
+		environmentID,
+	)
+}
+
+func (s *RemoteService) SyncOnSot(
+	authorizer *tacenvaentity.User,
+	serviceDir,
+	serviceID,
+	environmentID string,
+	changeMetadata *contract.ChangeMetadata,
+	replicaChanges *tacvarscontract.EnvironmentRecordChange,
+) error {
+	return s.Remote.SyncOnSot(
+		authorizer,
+		serviceDir,
+		serviceID,
+		changeMetadata,
+		replicaChanges,
+		environmentID,
+	)
+}
+
+func (s *RemoteService) GetChangeCount(
+	sotID,
+	serviceID,
+	environmentID,
+	startID string,
+) (int64, error) {
+	return s.Remote.GetChangeCount(
+		sotID,
+		serviceID,
+		startID,
+		environmentID,
+	)
+}
+
+func (s *RemoteService) GetSyncLatestChangeId(
+	sotID,
+	serviceID,
+	environmentID string,
+) (string, error) {
+	return s.Remote.GetSyncLatestChangeId(
+		sotID,
+		serviceID,
+		environmentID,
+	)
 }
 
 type Service struct {

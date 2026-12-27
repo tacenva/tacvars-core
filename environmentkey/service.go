@@ -5,16 +5,22 @@ import (
 
 	"github.com/tacenva/tacenva-core/snapshot"
 	"github.com/tacenva/tacenva-core/sync"
+	"github.com/tacenva/tacvars-core/contract"
 	"github.com/tacenva/tacvars-core/entity"
 	"github.com/tacenva/tacvars-core/internal/environmentrecord"
 	"gorm.io/gorm"
+
+	tacenvacontract "github.com/tacenva/tacenva-core/contract"
+	tacenvaentity "github.com/tacenva/tacenva-core/entity"
 )
 
 var config = environmentrecord.Config{
-	EntityName:            "environment-key",
-	ErrEnvironmentIDEmpty: errors.New("environment ID is required"),
-	ErrDataEmpty:          errors.New("environment key data is empty"),
-	ErrForbidden:          errors.New("forbidden"),
+	EntityName:        "environment-key",
+	ErrServiceIDEmpty: errors.New("service ID is required"),
+	ErrDataEmpty:      errors.New("environment key data is empty"),
+	ErrForbidden:      errors.New("forbidden"),
+
+	AggregateTableName: "Service",
 }
 
 type LocalService struct {
@@ -47,6 +53,118 @@ func NewLocalService(
 	return &LocalService{
 		Local: local,
 	}, nil
+}
+
+func (l *LocalService) List(
+	serviceDir,
+	serviceID string,
+	unwrappedRecordKey string,
+) (map[string]*entity.EnvironmentKey, error) {
+	return l.Local.List(
+		serviceDir,
+		serviceID,
+		config.EntityName,
+		unwrappedRecordKey,
+	)
+}
+
+func (l *LocalService) Save(
+	sotID,
+	serviceDir,
+	serviceID string,
+	unwrappedRecordKey string,
+	recordOperations *environmentrecord.RecordOperations[*entity.EnvironmentKey],
+	lastChangeID *string,
+	changeBy string,
+) error {
+	return l.Local.Save(
+		sotID,
+		serviceDir,
+		serviceID,
+		config.EntityName,
+		unwrappedRecordKey,
+		recordOperations,
+		lastChangeID,
+		changeBy,
+	)
+}
+
+func (l *LocalService) GetChangesAfter(
+	sotID,
+	serviceDir,
+	serviceID string,
+	changeMetadata *tacenvacontract.ChangeMetadata,
+) (*contract.EnvironmentRecordChange, error) {
+	return l.Local.GetChangesAfter(
+		sotID,
+		serviceDir,
+		serviceID,
+		changeMetadata,
+	)
+}
+
+func (l *LocalService) SyncOnSot(
+	authorizer *tacenvaentity.User,
+	serviceDir,
+	serviceID string,
+	changeMetadata *tacenvacontract.ChangeMetadata,
+	replicaChanges *contract.EnvironmentRecordChange,
+) error {
+	return l.Local.SyncOnSot(
+		authorizer,
+		serviceDir,
+		serviceID,
+		changeMetadata,
+		replicaChanges,
+	)
+}
+
+func (l *LocalService) SyncOnReplica(
+	sotID,
+	serviceDir,
+	serviceID string,
+	changeBase *contract.EnvironmentRecordChange,
+	changeComp *contract.EnvironmentRecordChange,
+) error {
+	return l.Local.SyncOnReplica(
+		sotID,
+		serviceDir,
+		serviceID,
+		changeBase,
+		changeComp,
+	)
+}
+
+func (l *LocalService) GetChangeCount(
+	sotID,
+	serviceID,
+	startID string,
+) (int64, error) {
+	return l.Local.GetChangeCount(
+		sotID,
+		serviceID,
+		startID,
+	)
+}
+
+func (l *LocalService) GetSyncLatestChangeId(
+	sotID,
+	serviceID string,
+) (string, error) {
+	return l.Local.GetSyncLatestChangeId(
+		sotID,
+		serviceID,
+	)
+}
+
+func (l *LocalService) SetSyncStateToBeLatest(
+	sotID,
+	serviceID string,
+) error {
+	return l.Local.SetSyncStateToBeLatest(
+		sotID,
+		serviceID,
+	)
 }
 
 type RemoteService struct {
@@ -113,4 +231,56 @@ func NewService(
 		Local:  local,
 		Remote: remote,
 	}, nil
+}
+
+func (s *RemoteService) GetChangesAfter(
+	sotID,
+	serviceDir,
+	serviceID string,
+	changeMetadata *tacenvacontract.ChangeMetadata,
+) (*contract.EnvironmentRecordChange, error) {
+	return s.Remote.GetChangesAfter(
+		sotID,
+		serviceDir,
+		serviceID,
+		changeMetadata,
+	)
+}
+
+func (s *RemoteService) SyncOnSot(
+	authorizer *tacenvaentity.User,
+	serviceDir,
+	serviceID string,
+	changeMetadata *tacenvacontract.ChangeMetadata,
+	replicaChanges *contract.EnvironmentRecordChange,
+) error {
+	return s.Remote.SyncOnSot(
+		authorizer,
+		serviceDir,
+		serviceID,
+		changeMetadata,
+		replicaChanges,
+	)
+}
+
+func (s *RemoteService) GetChangeCount(
+	sotID,
+	serviceID,
+	startID string,
+) (int64, error) {
+	return s.Remote.GetChangeCount(
+		sotID,
+		serviceID,
+		startID,
+	)
+}
+
+func (s *RemoteService) GetSyncLatestChangeId(
+	sotID,
+	serviceID string,
+) (string, error) {
+	return s.Remote.GetSyncLatestChangeId(
+		sotID,
+		serviceID,
+	)
 }

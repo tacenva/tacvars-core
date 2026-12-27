@@ -7,7 +7,6 @@ import (
 	"github.com/tacenva/database"
 	"github.com/tacenva/tacenva-core/genericerror"
 	"github.com/tacenva/tacenva-core/snapshot"
-	"github.com/tacenva/tacenva-core/sync"
 	"github.com/tacenva/tacvars-core/contract"
 
 	tacenvacontract "github.com/tacenva/tacenva-core/contract"
@@ -20,14 +19,9 @@ type ServiceAccessExists func(
 ) (bool, error)
 
 type Remote struct {
-	config      Config
-	syncService *sync.Service
-	repository  *Repository
-	coordinator *snapshot.Coordinator
-
-	// serviceDir string
-	// sotID      string
-
+	config              Config
+	repository          *Repository
+	coordinator         *snapshot.Coordinator
 	serviceAccessExists ServiceAccessExists
 }
 
@@ -44,19 +38,10 @@ func NewRemoteService(
 	return &Remote{
 		config:              config,
 		repository:          repository,
-		syncService:         repository.syncService,
 		serviceAccessExists: serviceAccessExists,
 		coordinator:         coordinator,
 	}, nil
 }
-
-// func (s *Remote) SetConfig(
-// 	serviceDir string,
-// 	sotID string,
-// ) {
-// 	// s.serviceDir = serviceDir
-// 	// s.sotID = sotID
-// }
 
 func (s *Remote) VerifyServiceAccess(
 	authorizedUser *tacenvaentity.User,
@@ -68,7 +53,7 @@ func (s *Remote) VerifyServiceAccess(
 
 	serviceID = strings.TrimSpace(serviceID)
 	if serviceID == "" {
-		return s.config.ErrEnvironmentIDEmpty
+		return s.config.ErrServiceIDEmpty
 	}
 
 	exists, err := s.serviceAccessExists(
@@ -99,7 +84,7 @@ func (s *Remote) GetBlob(
 
 	filename = strings.TrimSpace(filename)
 	if filename == "" {
-		return nil, s.config.ErrEnvironmentIDEmpty
+		return nil, s.config.ErrServiceIDEmpty
 	}
 
 	environmentDir := filepath.Join(
@@ -128,7 +113,7 @@ func (s *Remote) StoreBlob(
 
 	filename = strings.TrimSpace(filename)
 	if filename == "" {
-		return s.config.ErrEnvironmentIDEmpty
+		return s.config.ErrServiceIDEmpty
 	}
 
 	environmentDir := filepath.Join(
@@ -146,6 +131,7 @@ func (s *Remote) GetChangesAfter(
 	serviceDir string,
 	serviceID string,
 	changeMetadata *tacenvacontract.ChangeMetadata,
+	entityParts ...string,
 ) (*contract.EnvironmentRecordChange, error) {
 	environmentDir := filepath.Join(
 		serviceDir,
@@ -157,6 +143,7 @@ func (s *Remote) GetChangesAfter(
 		serviceID,
 		sotID,
 		changeMetadata,
+		entityParts...,
 	)
 }
 
@@ -166,6 +153,7 @@ func (s *Remote) SyncOnSot(
 	serviceID string,
 	changeMetadata *tacenvacontract.ChangeMetadata,
 	replicaChanges *contract.EnvironmentRecordChange,
+	entityParts ...string,
 ) error {
 	s.coordinator.BeginWrite()
 	defer s.coordinator.EndWrite()
@@ -173,7 +161,7 @@ func (s *Remote) SyncOnSot(
 	serviceID = strings.TrimSpace(serviceID)
 
 	if serviceID == "" {
-		return s.config.ErrEnvironmentIDEmpty
+		return s.config.ErrServiceIDEmpty
 	}
 
 	if err := s.VerifyServiceAccess(
@@ -195,6 +183,7 @@ func (s *Remote) SyncOnSot(
 		serviceID,
 		changeMetadata,
 		replicaChanges,
+		entityParts...,
 	)
 }
 
@@ -202,20 +191,24 @@ func (s *Remote) GetChangeCount(
 	sotID string,
 	serviceID string,
 	startID string,
+	entityParts ...string,
 ) (int64, error) {
-	return s.syncService.GetChangeCount(
+	return s.repository.GetChangeCount(
 		sotID,
-		s.repository.GetEntityName(serviceID),
+		serviceID,
 		startID,
+		entityParts...,
 	)
 }
 
 func (s *Remote) GetSyncLatestChangeId(
 	sotID string,
 	serviceID string,
+	entityParts ...string,
 ) (string, error) {
 	return s.repository.GetSyncLatestChangeId(
 		sotID,
 		serviceID,
+		entityParts...,
 	)
 }

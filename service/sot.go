@@ -2,7 +2,6 @@ package service
 
 import (
 	"errors"
-	"path/filepath"
 	"strings"
 
 	"github.com/tacenva/tacenva-core/genericerror"
@@ -108,13 +107,9 @@ func (s *SotService) Create(
 			return err
 		}
 
-		environmentDir := filepath.Join(
+		if err := s.environmentkeyService.Init(
 			*s.serviceDir,
 			service.ID,
-		)
-
-		if err := s.environmentkeyService.Init(
-			environmentDir,
 			envKeyFilename,
 			unwrappedServiceKey,
 		); err != nil {
@@ -223,13 +218,9 @@ func (s *SotService) delete(
 		return err
 	}
 
-	environmentDir := filepath.Join(
+	return s.environmentkeyService.Destroy(
 		*s.serviceDir,
 		serviceID,
-	)
-
-	return s.environmentkeyService.Destroy(
-		environmentDir,
 		envKeyFilename,
 	)
 }
