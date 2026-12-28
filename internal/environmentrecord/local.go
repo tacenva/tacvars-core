@@ -2,10 +2,12 @@ package environmentrecord
 
 import (
 	"errors"
+	"os"
 	"path/filepath"
 	"strings"
 
 	"github.com/tacenva/database"
+	"github.com/tacenva/tacenva-core/debug"
 	"github.com/tacenva/tacenva-core/snapshot"
 	"github.com/tacenva/tacenva-core/transactionmanager"
 	"github.com/tacenva/tacvars-core/contract"
@@ -54,6 +56,10 @@ func (s *Local[T]) Init(
 		serviceDir,
 		serviceID,
 	)
+
+	if err := os.MkdirAll(environmentDir, 0700); err != nil {
+		return err
+	}
 
 	db := database.New(environmentDir)
 
@@ -331,6 +337,9 @@ func (s *Local[T]) List(
 		serviceDir,
 		serviceID,
 	)
+
+	debug.LogJSON("environment dir", environmentDir)
+	debug.LogJSON("record filename", recordFilename)
 
 	db := database.New(environmentDir)
 

@@ -1,6 +1,7 @@
 package environmentrecord
 
 import (
+	"os"
 	"path/filepath"
 	"strings"
 
@@ -120,6 +121,10 @@ func (s *Remote) StoreBlob(
 		serviceDir,
 		serviceID,
 	)
+
+	if err := os.MkdirAll(environmentDir, 0700); err != nil {
+		return err
+	}
 
 	db := database.New(environmentDir)
 

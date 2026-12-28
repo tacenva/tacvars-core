@@ -70,21 +70,14 @@ func (s *ReplicaService) Create(
 	s.coordinator.BeginWrite()
 	defer s.coordinator.EndWrite()
 
-	if service == nil {
-		return genericerror.ErrRequired("service")
-	}
-
-	if keyPairOfAccessGroup == nil {
-		return genericerror.ErrRequired("key pair of access group")
-	}
-
-	if s.currentServiceDir == nil {
-		return genericerror.ErrRequired("service dir")
-	}
-
 	service.Name = strings.TrimSpace(service.Name)
-	if service.Name == "" {
-		return genericerror.ErrRequired("service name")
+	if err := genericerror.ValidateRequired(map[string]any{
+		"service":                  service,
+		"key pair of access group": keyPairOfAccessGroup,
+		"service dir":              s.currentServiceDir,
+		"service name":             service.Name,
+	}); err != nil {
+		return err
 	}
 
 	serviceKey, err := credential.Generate(32)

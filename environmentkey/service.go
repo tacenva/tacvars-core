@@ -15,7 +15,7 @@ import (
 )
 
 var config = environmentrecord.Config{
-	EntityName:        "environment-key",
+	EntityName:        "environment_key",
 	ErrServiceIDEmpty: errors.New("service ID is required"),
 	ErrDataEmpty:      errors.New("environment key data is empty"),
 	ErrForbidden:      errors.New("forbidden"),
