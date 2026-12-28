@@ -66,14 +66,9 @@ func (l *LocalService) Delete(
 	serviceDir,
 	serviceID string,
 ) error {
-	environmentDir, err := l.environmentDir(serviceID)
-	if err != nil {
-		return err
-	}
-
 	return l.environmentvalueService.Destroy(
 		serviceDir,
-		environmentDir,
+		serviceID,
 		localEnvironmentValueFilename,
 	)
 }

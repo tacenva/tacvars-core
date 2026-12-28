@@ -7,7 +7,6 @@ import (
 	"strings"
 
 	"github.com/tacenva/database"
-	"github.com/tacenva/tacenva-core/debug"
 	"github.com/tacenva/tacenva-core/snapshot"
 	"github.com/tacenva/tacenva-core/transactionmanager"
 	"github.com/tacenva/tacvars-core/contract"
@@ -338,8 +337,8 @@ func (s *Local[T]) List(
 		serviceID,
 	)
 
-	debug.LogJSON("environment dir", environmentDir)
-	debug.LogJSON("record filename", recordFilename)
+	// debug.LogJSON("environment dir", environmentDir)
+	// debug.LogJSON("record filename", recordFilename)
 
 	db := database.New(environmentDir)
 
