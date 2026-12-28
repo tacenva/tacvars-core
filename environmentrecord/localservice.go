@@ -430,3 +430,42 @@ func (l *LocalService) SetSyncStateToBeLatest(
 
 	return nil
 }
+
+func (l *LocalService) StoreKeyBlob(
+	serviceDir,
+	serviceID string,
+	recordsBlob []byte,
+) error {
+	return l.environmentkeyService.StoreBlob(
+		serviceDir,
+		serviceID,
+		recordsBlob,
+	)
+}
+
+func (l *LocalService) StoreValueBlob(
+	serviceDir,
+	serviceID string,
+	environmentID string,
+	recordsBlob []byte,
+) error {
+	return l.environmentvalueService.StoreBlob(
+		serviceDir,
+		serviceID,
+		environmentID,
+		recordsBlob,
+	)
+}
+
+func (l *LocalService) InitLocalEnvironment(
+	serviceDir,
+	serviceID string,
+	masterKey string,
+) error {
+	return l.environmentvalueService.Init(
+		serviceDir,
+		serviceID,
+		environmentvalue.LocalEnvironmentValueFilename,
+		masterKey,
+	)
+}

@@ -157,6 +157,19 @@ func (l *LocalService) GetSyncLatestChangeId(
 	)
 }
 
+func (l *LocalService) StoreBlob(
+	serviceDir,
+	serviceID string,
+	recordsBlob []byte,
+) error {
+	return l.Local.StoreBlob(
+		serviceDir,
+		serviceID,
+		config.EntityName,
+		recordsBlob,
+	)
+}
+
 func (l *LocalService) SetSyncStateToBeLatest(
 	sotID,
 	serviceID string,

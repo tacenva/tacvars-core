@@ -1,9 +1,6 @@
 package environment
 
 import (
-	"path/filepath"
-
-	"github.com/tacenva/tacenva-core/genericerror"
 	"github.com/tacenva/tacvars-core/environmentvalue"
 )
 
@@ -22,31 +19,6 @@ func NewLocalService(
 		environmentvalueService: environmentvalueService,
 		serviceDir:              serviceDir,
 	}
-}
-
-func (l *LocalService) environmentDir(
-	serviceID string,
-) (string, error) {
-	if err := genericerror.ValidateRequired(map[string]any{
-		"service ID": serviceID,
-	}); err != nil {
-		return "", err
-	}
-
-	if l.serviceDir == nil || *l.serviceDir == nil {
-		return "", genericerror.ErrRequired("service Dir")
-	}
-
-	if err := genericerror.ValidateRequired(map[string]any{
-		"service Dir": **l.serviceDir,
-	}); err != nil {
-		return "", err
-	}
-
-	return filepath.Join(
-		**l.serviceDir,
-		serviceID,
-	), nil
 }
 
 func (l *LocalService) Create(
