@@ -15,7 +15,7 @@ import (
 )
 
 type ServiceAccessExists func(
-	serviceID string,
+	refID string,
 	accessGroupID string,
 ) (bool, error)
 
@@ -44,21 +44,21 @@ func NewRemoteService(
 	}, nil
 }
 
-func (s *Remote) VerifyServiceAccess(
+func (s *Remote) verifyAccess(
 	authorizedUser *tacenvaentity.User,
-	serviceID string,
+	refID string,
 ) error {
 	if err := VerifyWriterAccess(authorizedUser); err != nil {
 		return err
 	}
 
-	serviceID = strings.TrimSpace(serviceID)
-	if serviceID == "" {
-		return s.config.ErrServiceIDEmpty
+	refID = strings.TrimSpace(refID)
+	if refID == "" {
+		return genericerror.ErrRequired("ref ID")
 	}
 
 	exists, err := s.serviceAccessExists(
-		serviceID,
+		refID,
 		authorizedUser.AccessUnit.GroupID,
 	)
 	if err != nil {
@@ -135,6 +135,7 @@ func (s *Remote) GetChangesAfter(
 	sotID string,
 	serviceDir string,
 	serviceID string,
+	recordFilename string,
 	changeMetadata *tacenvacontract.ChangeMetadata,
 	entityParts ...string,
 ) (*contract.EnvironmentRecordChange, error) {
@@ -146,6 +147,7 @@ func (s *Remote) GetChangesAfter(
 	return s.repository.GetChangesAfter(
 		environmentDir,
 		serviceID,
+		recordFilename,
 		sotID,
 		changeMetadata,
 		entityParts...,
@@ -156,6 +158,8 @@ func (s *Remote) SyncOnSot(
 	authorizer *tacenvaentity.User,
 	serviceDir string,
 	serviceID string,
+	recordFilename string,
+	refOwnerID string,
 	changeMetadata *tacenvacontract.ChangeMetadata,
 	replicaChanges *contract.EnvironmentRecordChange,
 	entityParts ...string,
@@ -169,9 +173,9 @@ func (s *Remote) SyncOnSot(
 		return s.config.ErrServiceIDEmpty
 	}
 
-	if err := s.VerifyServiceAccess(
+	if err := s.verifyAccess(
 		authorizer,
-		serviceID,
+		refOwnerID,
 	); err != nil {
 		return err
 	}
@@ -186,6 +190,7 @@ func (s *Remote) SyncOnSot(
 		environmentDir,
 		authorizer.AccessUnit.SotID,
 		serviceID,
+		recordFilename,
 		changeMetadata,
 		replicaChanges,
 		entityParts...,

@@ -176,6 +176,7 @@ func (l *LocalService) save(
 			&valueRecord,
 			environmentAccess.LastValueChangeID[environmentID],
 			changeBy,
+			environmentID,
 		); err != nil {
 			errs = append(
 				errs,
@@ -241,6 +242,9 @@ func (l *LocalService) GetSyncLatestChangeId(
 		return "", nil, err
 	}
 
+	// debug.LogJSON("key change id", keyChangeID)
+	// debug.LogJSON("value change ids", valueChangeIDs)
+
 	return keyChangeID, valueChangeIDs, nil
 }
 
@@ -294,6 +298,9 @@ func (l *LocalService) GetChangeCount(
 
 		valueCounts[environmentID] = count
 	}
+
+	// debug.LogJSON("key count id", keyCount)
+	// debug.LogJSON("value count ids", valueCounts)
 
 	return keyCount, valueCounts, nil
 }

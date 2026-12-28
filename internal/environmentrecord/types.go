@@ -20,22 +20,27 @@ type Config struct {
 	ErrServiceIDEmpty error
 	ErrDataEmpty      error
 	ErrForbidden      error
-
-	AggregateTableName string
 }
 
 func (c Config) Validate() error {
 	return genericerror.ValidateRequired(map[string]any{
-		"entity name":          c.EntityName,
-		"aggregate table name": c.AggregateTableName,
-		"service ID":           c.ErrServiceIDEmpty,
-		"data error":           c.ErrDataEmpty,
-		"forbidden error":      c.ErrForbidden,
+		"entity name":     c.EntityName,
+		"service ID":      c.ErrServiceIDEmpty,
+		"data error":      c.ErrDataEmpty,
+		"forbidden error": c.ErrForbidden,
 	})
 }
 
 func (c Config) GetEntityName(serviceID string, suffix ...string) string {
-	return c.EntityName + ":" + serviceID + ":" + strings.Join(suffix, ":")
+	name := c.EntityName + ":" + serviceID
+
+	if len(suffix) > 0 {
+		name += ":" + strings.Join(suffix, ":")
+	}
+
+	// debug.LogJSON("entity name", name)
+
+	return name
 }
 
 func VerifyWriterAccess(

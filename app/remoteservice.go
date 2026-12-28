@@ -33,7 +33,7 @@ func NewRemoteServices(
 		SyncGroups:        tacenvaService.AccessControl.SyncGroups,
 	}
 
-	environmentAccessService := environmentaccess.NewService(
+	serviceAccessService := serviceaccess.NewService(
 		appDB,
 		groupCallbacks,
 	)
@@ -42,11 +42,16 @@ func NewRemoteServices(
 		appDB,
 		tacenvaService.SyncService,
 		tacenvaService.Coordinator,
-		environmentAccessService.Exists,
+		serviceAccessService.Exists,
 	)
 	if err != nil {
 		os.Exit(1)
 	}
+
+	environmentAccessService := environmentaccess.NewService(
+		appDB,
+		groupCallbacks,
+	)
 
 	environmentvalueService, err := environmentvalue.NewService(
 		appDB,
@@ -57,11 +62,6 @@ func NewRemoteServices(
 	if err != nil {
 		os.Exit(1)
 	}
-
-	serviceAccessService := serviceaccess.NewService(
-		appDB,
-		groupCallbacks,
-	)
 
 	serviceRepository := service.NewRepository(
 		appDB,

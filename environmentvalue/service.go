@@ -19,8 +19,6 @@ var config = environmentrecord.Config{
 	ErrServiceIDEmpty: errors.New("service ID is required"),
 	ErrDataEmpty:      errors.New("environment value data is empty"),
 	ErrForbidden:      errors.New("forbidden"),
-
-	AggregateTableName: "Environment",
 }
 
 type LocalService struct {
@@ -66,6 +64,7 @@ func (s *LocalService) GetChangesAfter(
 		sotID,
 		serviceDir,
 		serviceID,
+		environmentID,
 		changeMetadata,
 		environmentID,
 	)
@@ -83,6 +82,7 @@ func (s *LocalService) SyncOnSot(
 		authorizer,
 		serviceDir,
 		serviceID,
+		environmentID,
 		changeMetadata,
 		replicaChanges,
 		environmentID,
@@ -101,6 +101,7 @@ func (s *LocalService) SyncOnReplica(
 		sotID,
 		serviceDir,
 		serviceID,
+		environmentID,
 		changeBase,
 		changeComp,
 		environmentID,
@@ -190,6 +191,7 @@ func (s *RemoteService) GetChangesAfter(
 		sotID,
 		serviceDir,
 		serviceID,
+		environmentID,
 		changeMetadata,
 		environmentID,
 	)
@@ -207,6 +209,8 @@ func (s *RemoteService) SyncOnSot(
 		authorizer,
 		serviceDir,
 		serviceID,
+		environmentID,
+		environmentID,
 		changeMetadata,
 		replicaChanges,
 		environmentID,

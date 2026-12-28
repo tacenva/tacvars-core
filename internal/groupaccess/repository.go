@@ -1,6 +1,8 @@
 package groupaccess
 
-import "gorm.io/gorm"
+import (
+	"gorm.io/gorm"
+)
 
 type ChangeData[R any, A any] struct {
 	Resource   R
@@ -96,7 +98,7 @@ func (r *Repository[A, R]) Exists(
 ) (bool, error) {
 	var count int64
 
-	err := r.db.
+	err := r.db.Debug().
 		Model(&r.config.AccessModel).
 		Where(
 			r.config.OwnerColumn+" = ? AND "+r.config.GroupColumn+" = ?",
@@ -105,6 +107,14 @@ func (r *Repository[A, R]) Exists(
 		).
 		Count(&count).
 		Error
+
+	// fmt.Printf(
+	// 	"Exists debug: ownerID=%s, groupID=%s, count=%d, err=%v\n",
+	// 	ownerID,
+	// 	groupID,
+	// 	count,
+	// 	err,
+	// )
 
 	return count > 0, err
 }

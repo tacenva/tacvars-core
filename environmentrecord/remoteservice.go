@@ -88,6 +88,7 @@ func (r *RemoteService) PopulateChangeCount(
 	serviceID string,
 	recordMetadata *contract.EnvironmentRecordChangeMetadata,
 ) error {
+	// debug.LogJSON("recordMetadata before", recordMetadata)
 	keyCount, err := r.environmentkeyService.GetChangeCount(
 		authorizer.AccessUnit.SotID,
 		serviceID,
@@ -99,21 +100,24 @@ func (r *RemoteService) PopulateChangeCount(
 
 	recordMetadata.Key.Count = keyCount
 
-	for id, valueMetadata := range recordMetadata.Values {
+	for environmentId, valueMetadata := range recordMetadata.Values {
 		valueCount, err := r.environmentvalueService.GetChangeCount(
 			authorizer.AccessUnit.SotID,
 			serviceID,
-			id,
+			environmentId,
 			valueMetadata.ChangeID,
 		)
 		if err != nil {
 			return err
 		}
 
+		// debug.LogJSON("valueCount", valueCount)
+
 		valueMetadata.Count = valueCount
-		recordMetadata.Values[id] = valueMetadata
+		recordMetadata.Values[environmentId] = valueMetadata
 	}
 
+	// debug.LogJSON("recordMetadata after", recordMetadata)
 	return nil
 }
 
@@ -126,6 +130,8 @@ func (r *RemoteService) GetChangesAfter(
 	*contract.PendingEnvironmentRecordChange,
 	error,
 ) {
+	// debug.LogJSON("record metadata", recordMetadata)
+
 	pending := &contract.PendingEnvironmentRecordChange{
 		Values: make(
 			map[contract.EnvironmentID]contract.EnvironmentRecordChange,

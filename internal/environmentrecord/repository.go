@@ -45,45 +45,45 @@ func (r *Repository) Transaction(
 	return r.db.Transaction(fn)
 }
 
-func (r *Repository) IsAllowedToChange(
-	refID string,
-	groupID string,
-) (bool, error) {
-	tableName := r.db.NamingStrategy.TableName(
-		r.config.AggregateTableName,
-	)
+// func (r *Repository) IsAllowedToChange(
+// 	refID string,
+// 	groupID string,
+// ) (bool, error) {
+// 	tableName := r.db.NamingStrategy.TableName(
+// 		r.config.AggregateTableName,
+// 	)
 
-	var count int64
+// 	var count int64
 
-	query := fmt.Sprintf(`
-		SELECT COUNT(*)
-		FROM %s
-		WHERE %s.id = ?
-		AND EXISTS (
-			SELECT 1
-			FROM json_each(
-				CASE
-					WHEN json_valid(%s.group_ids)
-					THEN %s.group_ids
-					ELSE '[]'
-				END
-			)
-			WHERE json_each.value = ?
-		)
-	`, tableName, tableName, tableName, tableName)
+// 	query := fmt.Sprintf(`
+// 		SELECT COUNT(*)
+// 		FROM %s
+// 		WHERE %s.id = ?
+// 		AND EXISTS (
+// 			SELECT 1
+// 			FROM json_each(
+// 				CASE
+// 					WHEN json_valid(%s.group_ids)
+// 					THEN %s.group_ids
+// 					ELSE '[]'
+// 				END
+// 			)
+// 			WHERE json_each.value = ?
+// 		)
+// 	`, tableName, tableName, tableName, tableName)
 
-	err := r.db.Raw(
-		query,
-		refID,
-		groupID,
-	).Scan(&count).Error
+// 	err := r.db.Raw(
+// 		query,
+// 		refID,
+// 		groupID,
+// 	).Scan(&count).Error
 
-	if err != nil {
-		return false, err
-	}
+// 	if err != nil {
+// 		return false, err
+// 	}
 
-	return count > 0, nil
-}
+// 	return count > 0, nil
+// }
 
 func (r *Repository) GetEntityName(
 	serviceID string,
@@ -123,6 +123,7 @@ func (r *Repository) Destroy(
 func (r *Repository) GetChangesAfter(
 	environmentDir string,
 	serviceID string,
+	recordFilename string,
 	sotID string,
 	changeMetadata *tacenvacontract.ChangeMetadata,
 	entityParts ...string,
@@ -142,7 +143,7 @@ func (r *Repository) GetChangesAfter(
 
 	db := database.New(environmentDir)
 
-	fileDB, err := db.NewRawFile(serviceID)
+	fileDB, err := db.NewRawFile(recordFilename)
 	if err != nil {
 		return nil, err
 	}
@@ -175,6 +176,9 @@ func (r *Repository) GetChangesAfter(
 
 		encryptedRecords[recordID] = record
 	}
+
+	// debug.LogJSON("sync changes", changes)
+	// debug.LogJSON("encrypted records", encryptedRecords)
 
 	return &contract.EnvironmentRecordChange{
 		SyncChanges:      changes,
@@ -323,6 +327,7 @@ func (r *Repository) SyncOnReplica(
 	environmentDir string,
 	sotID string,
 	serviceID string,
+	recordFilename string,
 	changeBase *contract.EnvironmentRecordChange,
 	changeComp *contract.EnvironmentRecordChange,
 	entityParts ...string,
@@ -338,10 +343,12 @@ func (r *Repository) SyncOnReplica(
 
 	db := database.New(environmentDir)
 
-	environmentFile, err := db.NewRawFile(serviceID)
+	environmentFile, err := db.NewRawFile(recordFilename)
 	if err != nil {
 		return err
 	}
+
+	// debug.LogJSON("change base", changeBase)
 
 	return transactionmanager.Transaction(
 		r.db,
@@ -384,6 +391,7 @@ func (r *Repository) SyncOnSot(
 	environmentDir string,
 	sotID string,
 	serviceID string,
+	recordFilename string,
 	changeMetadata *tacenvacontract.ChangeMetadata,
 	replicaChanges *contract.EnvironmentRecordChange,
 	entityParts ...string,
@@ -392,20 +400,21 @@ func (r *Repository) SyncOnSot(
 		return errors.New("auth is required")
 	}
 
-	isAllowed, err := r.IsAllowedToChange(
-		serviceID,
-		authorizer.AccessUnit.GroupID,
-	)
-	if err != nil {
-		return err
-	}
-	if !isAllowed {
-		return r.config.ErrForbidden
-	}
+	// isAllowed, err := r.IsAllowedToChange(
+	// 	serviceID,
+	// 	authorizer.AccessUnit.GroupID,
+	// )
+	// if err != nil {
+	// 	return err
+	// }
+	// if !isAllowed {
+	// 	return r.config.ErrForbidden
+	// }
 
 	sotChanges, err := r.GetChangesAfter(
 		environmentDir,
 		serviceID,
+		recordFilename,
 		sotID,
 		changeMetadata,
 		entityParts...,
@@ -424,14 +433,14 @@ func (r *Repository) SyncOnSot(
 
 	db := database.New(environmentDir)
 
-	environmentFile, err := db.NewRawFile(serviceID)
+	recordFile, err := db.NewRawFile(recordFilename)
 	if err != nil {
 		return err
 	}
 
 	return transactionmanager.Transaction(
 		r.db,
-		environmentFile,
+		recordFile,
 		func(gormTx *gorm.DB, fileTx *database.DatabaseFile) error {
 			if err := r.applyChange(
 				fileTx,
