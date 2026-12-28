@@ -101,6 +101,10 @@ func (r *RemoteService) PopulateChangeCount(
 	recordMetadata.Key.Count = keyCount
 
 	for environmentId, valueMetadata := range recordMetadata.Values {
+		if environmentId == environmentvalue.LocalEnvironmentValueFilename {
+			continue
+		}
+
 		valueCount, err := r.environmentvalueService.GetChangeCount(
 			authorizer.AccessUnit.SotID,
 			serviceID,
@@ -152,19 +156,23 @@ func (r *RemoteService) GetChangesAfter(
 
 	pending.Key = *keyChange
 
-	for id, valueMetadata := range recordMetadata.Values {
+	for environmentId, valueMetadata := range recordMetadata.Values {
+		if environmentId == environmentvalue.LocalEnvironmentValueFilename {
+			continue
+		}
+
 		valueChange, err := r.environmentvalueService.GetChangesAfter(
 			authorizer.AccessUnit.SotID,
 			serviceDir,
 			serviceID,
-			id,
+			environmentId,
 			&valueMetadata,
 		)
 		if err != nil {
 			return nil, err
 		}
 
-		pending.Values[id] = *valueChange
+		pending.Values[environmentId] = *valueChange
 	}
 
 	return pending, nil
